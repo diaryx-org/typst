@@ -1107,12 +1107,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9"
 
 [[package]]
-name = "hypher"
-version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b24ad5637230df201ab1034d593f1d09bf7f2a9274f2e8897638078579f4265"
-
-[[package]]
 name = "iana-time-zone"
 version = "0.1.61"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3034,12 +3028,12 @@ dependencies = [
 
 [[package]]
 name = "two-face"
-version = "0.4.3"
+version = "0.5.3+bat-0.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "384eda438ddf62e2c6f39a174452d952d9d9df5a8ad5ade22198609f8dcaf852"
+checksum = "8476eba391d01c32d3ef40325aa305a890d797aa57d906d14ac632479ceb22b5"
 dependencies = [
- "once_cell",
  "serde",
+ "serde_derive",
  "syntect",
 ]
 
@@ -3250,6 +3244,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "typst-hyphenate"
+version = "0.15.1"
+
+[[package]]
 name = "typst-ide"
 version = "0.15.1"
 dependencies = [
@@ -3314,7 +3312,6 @@ dependencies = [
  "comemo",
  "ecow",
  "either",
- "hypher",
  "icu_properties",
  "icu_provider",
  "icu_provider_blob",
@@ -3327,6 +3324,7 @@ dependencies = [
  "smallvec",
  "ttf-parser",
  "typst-assets",
+ "typst-hyphenate",
  "typst-library",
  "typst-macros",
  "typst-syntax",
@@ -3390,6 +3388,7 @@ dependencies = [
  "typed-arena",
  "typst-assets",
  "typst-dev-assets",
+ "typst-hyphenate",
  "typst-macros",
  "typst-syntax",
  "typst-timing",

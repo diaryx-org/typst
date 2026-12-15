@@ -28,6 +28,7 @@ pub mod visualize;
 
 use std::ops::{Deref, Range};
 
+use ecow::EcoString;
 use serde::{Deserialize, Serialize};
 use typst_syntax::{DiagSpan, DiagSpanKind, FileId, Source};
 use typst_utils::{LazyHash, SmallBitSet};
@@ -38,7 +39,7 @@ use crate::foundations::{
 };
 use crate::layout::{Alignment, Dir};
 use crate::routines::Routines;
-use crate::text::{Font, FontBook};
+use crate::text::{Font, FontBook, RawSyntax};
 use crate::visualize::Color;
 
 /// The environment in which typesetting occurs.
@@ -95,6 +96,29 @@ pub trait World: Send + Sync {
     /// If this function returns `None`, Typst's `datetime` function will
     /// return an error.
     fn today(&self, offset: Option<Duration>) -> Option<Datetime>;
+
+    /// The syntaxes to highlight a `raw` block in the language `lang` with
+    /// (lowercase, as the block names it), if there are any for it.
+    ///
+    /// By default, those built in. A world whose program is better without
+    /// them can bring them from elsewhere; without, the block is plain.
+    ///
+    /// Added by diaryx-org; see PATCH.md.
+    fn syntaxes(&self, lang: EcoString) -> Option<RawSyntax> {
+        let _ = lang;
+        Some(RawSyntax::embedded())
+    }
+
+    /// The patterns to hyphenate `lang` with
+    /// ([`Lang::patterns`](typst_hyphenate::Lang::patterns)).
+    ///
+    /// By default, those built in, as for [`syntaxes`](Self::syntaxes).
+    /// Without, words in the language are not hyphenated.
+    ///
+    /// Added by diaryx-org; see PATCH.md.
+    fn hyphenation(&self, lang: typst_hyphenate::Lang) -> Option<Bytes> {
+        Some(Bytes::new(lang.patterns()))
+    }
 }
 
 macro_rules! world_impl {
@@ -126,6 +150,14 @@ macro_rules! world_impl {
 
             fn today(&self, offset: Option<Duration>) -> Option<Datetime> {
                 self.deref().today(offset)
+            }
+
+            fn syntaxes(&self, lang: EcoString) -> Option<RawSyntax> {
+                self.deref().syntaxes(lang)
+            }
+
+            fn hyphenation(&self, lang: typst_hyphenate::Lang) -> Option<Bytes> {
+                self.deref().hyphenation(lang)
             }
         }
     };

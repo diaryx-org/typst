@@ -7,7 +7,9 @@ use icu_properties::props::LineBreak;
 use icu_provider_blob::BlobDataProvider;
 use icu_segmenter::options::LineBreakOptions;
 use icu_segmenter::{LineSegmenter, LineSegmenterBorrowed};
+use typst_hyphenate as hyphenate;
 use typst_library::engine::Engine;
+use typst_library::foundations::Bytes;
 use typst_library::layout::{Abs, Em};
 use typst_library::model::{Linebreaks, OverflowWrap};
 use typst_library::text::{Lang, TextElem, is_default_ignorable};
@@ -204,7 +206,7 @@ fn linebreak_with<'a>(
 fn wide_runs(engine: &Engine, p: &Preparation, width: Abs) -> Vec<Range> {
     let mut wide = Vec::new();
     let mut start = 0;
-    breakpoints(p, &[], |end, breakpoint| {
+    breakpoints(engine, p, &[], |end, breakpoint| {
         let alone = line(engine, p, start..end, breakpoint, None);
         if !width.fits(alone.width) {
             let trimmed = p.text[start..end].trim_end();
@@ -230,7 +232,7 @@ fn linebreak_simple<'a>(
     let mut start = 0;
     let mut last = None;
 
-    breakpoints(p, &[], |end, breakpoint| {
+    breakpoints(engine, p, &[], |end, breakpoint| {
         // Compute the line and its size.
         let mut attempt = line(engine, p, start..end, breakpoint, lines.last());
 
@@ -278,7 +280,7 @@ fn linebreak_simple_wrapping<'a>(
     wide: &[Range],
 ) -> Vec<Line<'a>> {
     let mut points = Vec::new();
-    breakpoints(p, wide, |end, breakpoint| points.push((end, breakpoint)));
+    breakpoints(engine, p, wide, |end, breakpoint| points.push((end, breakpoint)));
 
     let mut lines: Vec<Line<'a>> = Vec::with_capacity(16);
     let mut start = 0;
@@ -392,7 +394,7 @@ fn linebreak_optimized_bounded<'a>(
     let mut active = 0;
     let mut prev_end = 0;
 
-    breakpoints(p, wide, |end, breakpoint| {
+    breakpoints(engine, p, wide, |end, breakpoint| {
         // Find the optimal predecessor.
         let mut best: Option<Entry> = None;
 
@@ -487,7 +489,14 @@ fn linebreak_optimized_bounded<'a>(
         panic!("bounded inline layout is incomplete");
 
         #[cfg(not(debug_assertions))]
-        return linebreak_optimized_bounded(engine, p, width, metrics, Cost::INFINITY, wide);
+        return linebreak_optimized_bounded(
+            engine,
+            p,
+            width,
+            metrics,
+            Cost::INFINITY,
+            wide,
+        );
     }
 
     while idx != 0 {
@@ -540,7 +549,7 @@ fn linebreak_optimized_approximate(
     let mut active = 0;
     let mut prev_end = 0;
 
-    breakpoints(p, wide, |end, breakpoint| {
+    breakpoints(engine, p, wide, |end, breakpoint| {
         // Find the optimal predecessor.
         let mut best: Option<Entry> = None;
         for (pred_index, pred) in table.iter().enumerate().skip(active) {
@@ -830,7 +839,12 @@ fn raw_cost(
 /// Between two of them, each run in `wide` also yields an
 /// [emergency](Breakpoint::Emergency) breakpoint between each two of its
 /// graphemes (added by diaryx-org; see PATCH.md).
-fn breakpoints(p: &Preparation, wide: &[Range], mut f: impl FnMut(usize, Breakpoint)) {
+fn breakpoints(
+    engine: &Engine,
+    p: &Preparation,
+    wide: &[Range],
+    mut f: impl FnMut(usize, Breakpoint),
+) {
     let text = p.text;
 
     // Single breakpoint at the end for empty text.
@@ -840,6 +854,7 @@ fn breakpoints(p: &Preparation, wide: &[Range], mut f: impl FnMut(usize, Breakpo
     }
 
     let hyphenate = p.config.hyphenate != Some(false);
+    let mut patterns = None;
     let segmenter = match p.config.lang {
         Some(Lang::CHINESE | Lang::JAPANESE) => CJ_SEGMENTER.as_borrowed(),
         _ => *SEGMENTER,
@@ -912,7 +927,7 @@ fn breakpoints(p: &Preparation, wide: &[Range], mut f: impl FnMut(usize, Breakpo
             if hyphenate && last < point {
                 for segment in text[last..point].split_word_bounds() {
                     if !segment.is_empty() && segment.chars().all(char::is_alphabetic) {
-                        hyphenations(p, last, segment, &mut f);
+                        hyphenations(engine, p, &mut patterns, last, segment, &mut f);
                     }
                     last += segment.len();
                 }
@@ -925,7 +940,9 @@ fn breakpoints(p: &Preparation, wide: &[Range], mut f: impl FnMut(usize, Breakpo
             if hyphenate {
                 for segment in text[last..point].split_word_bounds() {
                     if !segment.is_empty() && segment.chars().all(char::is_alphabetic) {
-                        hyphenations(p, last, segment, |i, b| points.push((i, b)));
+                        hyphenations(engine, p, &mut patterns, last, segment, |i, b| {
+                            points.push((i, b))
+                        });
                     }
                     last += segment.len();
                 }
@@ -949,8 +966,13 @@ fn breakpoints(p: &Preparation, wide: &[Range], mut f: impl FnMut(usize, Breakpo
 }
 
 /// Generate breakpoints for hyphenations within a word.
+///
+/// `patterns` are the last ones used, kept for the next word. Asked of the
+/// world by diaryx-org, only for a word that may be hyphenated; see PATCH.md.
 fn hyphenations(
+    engine: &Engine,
     p: &Preparation,
+    patterns: &mut Option<(hyphenate::Lang, Option<Bytes>)>,
     mut offset: usize,
     word: &str,
     mut f: impl FnMut(usize, Breakpoint),
@@ -959,8 +981,16 @@ fn hyphenations(
     let count = word.chars().count();
     let end = offset + word.len();
 
+    if !word.char_indices().skip(1).any(|(i, _)| hyphenate_at(p, offset + i)) {
+        return;
+    }
+    if patterns.as_ref().is_none_or(|(of, _)| *of != lang) {
+        *patterns = Some((lang, engine.world.hyphenation(lang)));
+    }
+    let Some((_, Some(patterns))) = patterns else { return };
+
     let mut chars = 0;
-    for syllable in hypher::hyphenate(word, lang) {
+    for syllable in hyphenate::hyphenate(word, lang, patterns) {
         offset += syllable.len();
         chars += syllable.chars().count();
 
@@ -1064,7 +1094,7 @@ fn hyphenate_at(p: &Preparation, offset: usize) -> bool {
 }
 
 /// The text language at the given offset.
-fn lang_at(p: &Preparation, offset: usize) -> Option<hypher::Lang> {
+fn lang_at(p: &Preparation, offset: usize) -> Option<hyphenate::Lang> {
     let lang = p.config.lang.or_else(|| {
         let (_, item) = p.get(offset);
         let styles = item.text()?.styles;
@@ -1072,7 +1102,7 @@ fn lang_at(p: &Preparation, offset: usize) -> Option<hypher::Lang> {
     })?;
 
     let bytes = lang.as_str().as_bytes().try_into().ok()?;
-    hypher::Lang::from_iso(bytes)
+    hyphenate::Lang::from_iso(bytes)
 }
 
 /// Resolved metrics relevant for cost computation.

@@ -34,6 +34,7 @@ typst-realize = { path = "crates/typst-realize", version = "0.15.1" }
 typst-render = { path = "crates/typst-render", version = "0.15.1" }
 typst-svg = { path = "crates/typst-svg", version = "0.15.1", default-features = false }
 typst-syntax = { path = "crates/typst-syntax", version = "0.15.1" }
+typst-hyphenate = { path = "crates/typst-hyphenate", version = "0.15.1" }
 typst-timing = { path = "crates/typst-timing", version = "0.15.1" }
 typst-utils = { path = "crates/typst-utils", version = "0.15.1" }
 typst-assets = "0.15.1"
@@ -69,7 +70,6 @@ hayro = { version = "0.7.1", default-features = false }
 hayro-svg = { version = "0.7.0", default-features = false }
 hayro-syntax = "0.7.2"
 heck = "0.5"
-hypher = "0.1.4"
 icu_properties = { version = "2.2.0", features = ["serde"] }
 icu_provider = { version = "2.2.0", features = ["sync"] }
 icu_provider_blob = "2.2.0"
@@ -135,7 +135,7 @@ tiny_http = "0.12"
 tiny-skia = "0.12"
 toml = { version = "0.8", default-features = false, features = ["parse", "display"] }
 ttf-parser = "0.25.0"
-two-face = { version = "0.4.3", default-features = false, features = ["syntect-fancy"] }
+two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
 typed-arena = "2"
 unicode_names2 = "2"
 unicode-bidi = "0.3.18"

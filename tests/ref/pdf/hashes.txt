@@ -1573,7 +1573,7 @@ ae0e267b6b2214dc2102a3ed1cff31e9 raw-line-alternating-fill
 39637401fd071fa063cb69d770a782e5 raw-show-set
 30ca160cd2028f01a9ea940ca7fd8b0d raw-single-backtick-lang
 e713efd55d977045261e515ba4678884 raw-syntaxes
-b12970f8959a69f3f848affd58233afd raw-tab-size
+7edeb055537fddf4e5c81a205dd1af91 raw-tab-size
 0fe4a4366af84b7a510d1de6332648e4 raw-theme
 c84b6a1ea2b5f45f2f3c7c092d363abc raw-theme-set-to-none
 bdb4a8ef97973650655c3751f95f4d96 raw-theme-types

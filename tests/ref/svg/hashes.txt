@@ -1567,7 +1567,7 @@ bbc389a96253eefb431a4b8d3ae63bef raw-more-backticks
 83d4ac329e9014062ab86496ebeb2497 raw-show-set
 f607039920b763f228501883e88eb6b2 raw-single-backtick-lang
 6678a1e6c7fce6afdfa00792d60584ef raw-syntaxes
-727ddf756ef579b38f1549a7601f26bf raw-tab-size
+6e228e228935437edf661e1dbf4ca308 raw-tab-size
 12e1d0ce385aa2ab94e1b23fafb231c6 raw-theme
 17b3a1b2d20237c2df7830a254b007be raw-theme-set-to-none
 9878e597f6ac722a33e34b2cfa73f6a6 raw-theme-types

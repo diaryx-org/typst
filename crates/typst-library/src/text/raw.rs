@@ -463,7 +463,8 @@ impl RawElem {
 impl RawElem {
     /// The supported language names and tags.
     pub fn languages() -> Vec<(&'static str, Vec<&'static str>)> {
-        RAW_SYNTAXES
+        EMBEDDED_SYNTAXES
+            .get()
             .syntaxes()
             .iter()
             .map(|syntax| {
@@ -487,7 +488,7 @@ impl Synthesize for Packed<RawElem> {
         engine: &mut Engine,
         styles: StyleChain,
     ) -> SourceResult<()> {
-        let seq = self.highlight(engine.library.routines, styles);
+        let seq = self.highlight(engine.world, engine.library.routines, styles);
         self.lines = Some(seq);
         Ok(())
     }
@@ -495,7 +496,12 @@ impl Synthesize for Packed<RawElem> {
 
 impl Packed<RawElem> {
     #[comemo::memoize]
-    fn highlight(&self, routines: &Routines, styles: StyleChain) -> Vec<Packed<RawLine>> {
+    fn highlight(
+        &self,
+        world: Tracked<dyn World + '_>,
+        routines: &Routines,
+        styles: StyleChain,
+    ) -> Vec<Packed<RawLine>> {
         let elem = self.as_ref();
         let lines = preprocess(&elem.text, styles, self.span());
 
@@ -574,26 +580,44 @@ impl Packed<RawElem> {
                 },
             )
             .highlight();
-        } else if let Some((syntax_set, syntax)) = lang.and_then(|token| {
+        } else if let Some(raw_syntax) = lang.as_deref().and_then(|token| {
+            let knows = |set: &RawSyntax| set.get().find_syntax_by_token(token).is_some();
             // Prefer user-provided syntaxes over built-in ones.
-            syntaxes
-                .derived
-                .iter()
-                .map(|syntax| syntax.get())
-                .chain(std::iter::once(&*RAW_SYNTAXES))
-                .find_map(|set| {
-                    set.find_syntax_by_token(&token).map(|syntax| (set, syntax))
-                })
+            if let Some(set) = syntaxes.derived.iter().find(|set| knows(set)) {
+                return Some(set.clone());
+            }
+            // Plain text in the default theme is as it comes: no need to ask
+            // the world for its syntax, which has every other with it.
+            if elem.theme.get_ref(styles).is_auto()
+                && matches!(token, "txt" | "text" | "plain text")
+            {
+                return None;
+            }
+            world.syntaxes(token.into()).filter(knows)
         }) {
+            let syntax_set = raw_syntax.get();
+            let syntax = lang
+                .and_then(|token| syntax_set.find_syntax_by_token(&token))
+                .expect("a syntax just found");
             let mut highlighter = syntect::easy::HighlightLines::new(syntax, theme);
             for (i, (line, line_span)) in lines.into_iter().enumerate() {
                 let mut line_content = vec![];
                 let mut span_offset = 0;
+                // With the terminator its syntax matches it by, if it does,
+                // which is not the line's own and is dropped after.
+                let mut ended = line.clone();
+                if raw_syntax.newlines {
+                    ended.push('\n');
+                }
                 for (style, piece) in highlighter
-                    .highlight_line(line.as_str(), syntax_set)
+                    .highlight_line(ended.as_str(), syntax_set)
                     .into_iter()
                     .flatten()
                 {
+                    let piece = &piece[..piece.len().min(line.len() - span_offset)];
+                    if piece.is_empty() {
+                        continue;
+                    }
                     line_content.push(styled(
                         routines,
                         target,
@@ -707,9 +731,44 @@ cast! {
 
 /// A loaded syntax.
 #[derive(Debug, Clone, PartialEq, Hash)]
-pub struct RawSyntax(Arc<ManuallyHash<SyntaxSet>>);
+pub struct RawSyntax {
+    set: Arc<ManuallyHash<SyntaxSet>>,
+    /// Whether the syntaxes match a line with its terminator.
+    newlines: bool,
+}
 
 impl RawSyntax {
+    /// The syntaxes built in.
+    pub fn embedded() -> Self {
+        EMBEDDED_SYNTAXES.clone()
+    }
+
+    /// Syntaxes as [`to_dump`](Self::to_dump) writes them, which match a line
+    /// with its terminator. `None` if they cannot be read.
+    pub fn from_dump(dump: &[u8]) -> Option<Self> {
+        let set = syntect::dumps::from_reader(dump).ok()?;
+        let hash = typst_utils::hash128(dump);
+        Some(Self {
+            set: Arc::new(ManuallyHash::new(set, hash)),
+            newlines: true,
+        })
+    }
+
+    /// The syntaxes, in syntect's binary format.
+    pub fn to_dump(&self) -> Vec<u8> {
+        syntect::dumps::dump_binary(self.get())
+    }
+
+    /// The names a `raw` block can call the syntaxes by, in lowercase.
+    pub fn tokens(&self) -> impl Iterator<Item = String> {
+        self.get()
+            .syntaxes()
+            .iter()
+            .filter(|s| !s.hidden)
+            .flat_map(|s| s.file_extensions.iter().chain(std::iter::once(&s.name)))
+            .map(|token| token.to_lowercase())
+    }
+
     /// Load syntaxes from sources.
     fn load(
         world: Tracked<dyn World + '_>,
@@ -735,15 +794,18 @@ impl RawSyntax {
         let mut builder = SyntaxSetBuilder::new();
         builder.add(syntax);
 
-        Ok(RawSyntax(Arc::new(ManuallyHash::new(
-            builder.build(),
-            typst_utils::hash128(bytes),
-        ))))
+        Ok(RawSyntax {
+            set: Arc::new(ManuallyHash::new(
+                builder.build(),
+                typst_utils::hash128(bytes),
+            )),
+            newlines: false,
+        })
     }
 
     /// Return the underlying syntax set.
     fn get(&self) -> &SyntaxSet {
-        self.0.as_ref()
+        self.set.as_ref()
     }
 }
 
@@ -1060,8 +1122,17 @@ fn align_tabs(text: &str, tab_size: usize) -> EcoString {
 ///
 /// Syntax set is generated from the syntaxes from the `bat` project
 /// <https://github.com/sharkdp/bat/tree/master/assets/syntaxes>
-pub static RAW_SYNTAXES: LazyLock<syntect::parsing::SyntaxSet> =
-    LazyLock::new(two_face::syntax::extra_no_newlines);
+///
+/// The set that matches a line with its terminator, so that a program with a
+/// highlighter of its own, for which syntect recommends that one, has one set
+/// in it. Changed by diaryx-org; see PATCH.md.
+static EMBEDDED_SYNTAXES: LazyLock<RawSyntax> = LazyLock::new(|| {
+    let set = two_face::syntax::extra_newlines();
+    RawSyntax {
+        set: Arc::new(ManuallyHash::new(set, typst_utils::hash128("two-face"))),
+        newlines: true,
+    }
+});
 
 /// The default theme used for syntax highlighting.
 pub static RAW_THEME: LazyLock<synt::Theme> = LazyLock::new(|| synt::Theme {

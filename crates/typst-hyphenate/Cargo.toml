@@ -1,0 +1,15 @@
+[package]
+name = "typst-hyphenate"
+description = "hypher, with its patterns apart from its code. Added by diaryx-org; see PATCH.md."
+version = { workspace = true }
+rust-version = { workspace = true }
+authors = { workspace = true }
+edition = { workspace = true }
+homepage = { workspace = true }
+repository = { workspace = true }
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+
+[lints]
+workspace = true

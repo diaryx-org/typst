@@ -133,7 +133,35 @@ two-face, for highlighting `raw` blocks.
 
 Upstream: not requested.
 
+## Syntaxes and hyphenation patterns come from the world
+
+`crates/typst-library/src/lib.rs` (`World::syntaxes`, `World::hyphenation`),
+`crates/typst-library/src/text/raw.rs`,
+`crates/typst-layout/src/inline/linebreak.rs`, the new crate
+`crates/typst-hyphenate`, and the workspace's `two-face` and `hypher`.
+
+The syntaxes `raw` blocks are highlighted with and the patterns words are
+hyphenated with are 2 MB of a program, which a web page downloads to set a
+document with neither. Both are now asked of the `World`, as a font is, each
+by a method with a default: what is built in. A world that implements neither
+sets as it did. One that implements both can bring them when a document wants
+them, and a program with no other world does not link the ones built in. They
+are tracked, so what was set without is set again when they are there.
+
+- Plain text in the default theme is not asked about, and patterns only for a
+  word that may be hyphenated.
+- `hypher` has its patterns where only it can read them, so `typst-hyphenate`
+  is hypher 0.1.8 with the patterns an argument.
+- The syntaxes are two-face 0.5's set that matches a line with its
+  terminator, where they were 0.4's that does not: it is the one syntect
+  recommends and flower highlights by, so a program with both has one set in
+  it. Of the test suite, one reference changed: a `tsv` block whose tabs were
+  made spaces is plain, where it was all in its first column's colour.
+
+Upstream: not requested.
+
 ## Licence
 
-Typst is Apache-2.0, and so are these changes. Each changed place is marked
+Typst is Apache-2.0, and so are these changes, but for `typst-hyphenate`,
+which is hypher's, MIT OR Apache-2.0. Each changed place is marked
 in the source.

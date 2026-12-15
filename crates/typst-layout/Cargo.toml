@@ -14,6 +14,7 @@ readme = { workspace = true }
 
 [dependencies]
 typst-assets = { workspace = true }
+typst-hyphenate = { workspace = true }
 typst-library = { workspace = true }
 typst-macros = { workspace = true }
 typst-syntax = { workspace = true }
@@ -25,7 +26,6 @@ codex = { workspace = true }
 comemo = { workspace = true }
 ecow = { workspace = true }
 either = { workspace = true }
-hypher = { workspace = true }
 icu_properties = { workspace = true }
 icu_provider = { workspace = true }
 icu_provider_blob = { workspace = true }
