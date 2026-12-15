@@ -94,6 +94,7 @@ now a feature of `typst-library`, forwarded by the `typst` facade:
 | `plugin` | `plugin`, WebAssembly plugins | wasmi |
 | `csv`, `yaml`, `cbor` | Those data loaders | csv, serde_yaml, ciborium |
 | `pdf-images` | A PDF page as an `image` | hayro-syntax; in `typst-pdf` krilla's `pdf`, in `typst-svg` (and so `typst-html`) hayro and hayro-svg |
+| `docs` | The reference documentation of each function, type and element, for an IDE or the website | 0.5 MB of strings |
 
 All are on by default, so a build that names no features is upstream Typst.
 For a downstream to turn them off, the workspace's `typst-library`,
@@ -121,6 +122,9 @@ Hydra, for one, lists `bibliography` and `cite` among the elements it queries.
 - `plugin`: `plugin` exists and fails. `Plugin` is an uninhabited stand-in, so
   `PluginFunc` and `func.rs` are unchanged.
 - `csv`, `yaml`, `cbor`: the functions are not defined.
+- `docs`: each `docs` is an empty string. A feature of `typst-macros`, which
+  `typst-library`'s turns on: the workspace's `typst-macros` takes no default
+  features either.
 - `pdf-images`: `PdfImage` is an uninhabited stand-in, `pdf_off.rs`, so
   `ImageKind::Pdf` stays; loading a PDF as an image fails. `typst-pdf` without
   the feature fails on a PDF image, and `typst-svg` draws it as nothing; either

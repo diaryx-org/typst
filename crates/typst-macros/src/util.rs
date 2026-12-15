@@ -21,8 +21,13 @@ macro_rules! bail {
     };
 }
 
-/// Extract documentation comments from an attribute list.
+/// Extract documentation comments from an attribute list: nothing, without
+/// the `docs` feature.
 pub fn documentation(attrs: &[syn::Attribute]) -> String {
+    if !cfg!(feature = "docs") {
+        return String::new();
+    }
+
     let mut doc = String::new();
 
     // Parse doc comments.

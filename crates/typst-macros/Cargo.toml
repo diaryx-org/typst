@@ -15,6 +15,12 @@ readme = { workspace = true }
 [lib]
 proc-macro = true
 
+# diaryx-org: see PATCH.md, "Feature gates".
+[features]
+default = ["docs"]
+# Doc comments go into the program, as the documentation of what they are on.
+docs = []
+
 [dependencies]
 heck = { workspace = true }
 proc-macro2 = { workspace = true }

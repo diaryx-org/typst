@@ -28,7 +28,7 @@ typst-layout = { path = "crates/typst-layout", version = "0.15.1" }
 # back on what a downstream turned off. The `typst` facade's defaults turn them
 # all on. See PATCH.md, "Feature gates".
 typst-library = { path = "crates/typst-library", version = "0.15.1", default-features = false }
-typst-macros = { path = "crates/typst-macros", version = "0.15.1" }
+typst-macros = { path = "crates/typst-macros", version = "0.15.1", default-features = false }
 typst-pdf = { path = "crates/typst-pdf", version = "0.15.1", default-features = false }
 typst-realize = { path = "crates/typst-realize", version = "0.15.1" }
 typst-render = { path = "crates/typst-render", version = "0.15.1" }
